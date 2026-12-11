@@ -13,8 +13,9 @@ import datetime
 from schemas import HangupRequest 
 from config import FILTER_URLS
 
-from routes import web, streamCall, telephony, testAMICommand, extensionSetting, streamConfCall
+from routes import web, streamCall, telephony, testAMICommand, extensionSetting, streamConfCall, sendEmail
 from asterisk_worker import handle_call_events
+
 
 app = FastAPI(title="Asterisk PBX")
 templates = Jinja2Templates(directory="templates")
@@ -53,6 +54,7 @@ app.include_router(telephony.router)
 app.include_router(testAMICommand.router)
 app.include_router(extensionSetting.router)
 app.include_router(streamConfCall.router)
+app.include_router(sendEmail.router)
 
 
 @app.on_event("startup")

@@ -75,8 +75,12 @@ async def create_new_extension(payload: ExtensionCreateRequest, request: Request
 
             # Check Extension Exist
             extension_state_response = await extension_state(context,numStart)
+            print("file:extensionSettings fx:createExtension V:extension_state_response :::",extension_state_response)
             if(extension_state_response!=-1):
-                return {"status": "error", "message": f"Extension {numStart} Skipping! Extension already Exist","response":str(all_response),"sync":"Skipped"}
+                if(extension_state_response==5):
+                    return {"status": "error", "message": f"Extension {numStart} Skipping! Error in creation Contact Admin","response":str(all_response),"sync":"Skipped"}
+                else:
+                    return {"status": "error", "message": f"Extension {numStart} Skipping! Extension already Exist","response":str(all_response),"sync":"Skipped"}
             # Creation of 1 Extension
             command_payload = AMICommandRequest(
                 dc="N",
@@ -274,7 +278,7 @@ async def execute_ami_command(payload: AMICommandRequest):
         else:
             #print("payload.command['Action'] :",payload.command["Action"])
             cmd_check = get_ami_command(payload.command["Action"],payload.command["Param"])
-            print(cmd_check)
+            print("execute_ami_command : ", cmd_check)
             response = await ami_manager.send_action(cmd_check)
             
         # 2. Package response structure attributes dynamically
@@ -282,9 +286,9 @@ async def execute_ami_command(payload: AMICommandRequest):
         print("response : ",type(response),response)
 
         try:
-            return {"status": "success", "output": json.dumps(response.as_dict(), indent=4)}
+            return {"status": "success", "output": json.dumps(response.as_dict(), indent=4),"raw_output":response}
         except:
-            return {"status": "success", "output": str(response)}
+            return {"status": "success", "output": str(response),"raw_output":response}
             
     except Exception as e:
         print(f"AMI command execution failed: {e}")
@@ -323,21 +327,28 @@ async def extension_state(context,extension):
     ##              0 (Exist & Installed & Idle) 
     ##              1 (Exist & Installed & InUse) 
     ##              4 (Exist & Not Installed)
+    ##              5 (Error)
     ## 
     # '''
-
-    temp_command_payload = AMICommandRequest(
-        dc="N",
-        command={
-            "Action": "extension_state",
-            "Param": {
-                "context": context,
-                "extension":extension
+    try:
+        temp_command_payload = AMICommandRequest(
+            dc="N",
+            command={
+                "Action": "extension_state",
+                "Param": {
+                    "context": context,
+                    "extension":extension
+                }
             }
-        }
-    ) 
-    
-    tmp_response = await execute_ami_command(temp_command_payload)
-    print("tmp_response : ",tmp_response)
-    return tmp_response["Status"]
-    
+        ) 
+        
+        tmp_response = await execute_ami_command(temp_command_payload)
+        #print("tmp_response : ",tmp_response)
+        #print("tmp_response['raw_output'].get('Status') : ",tmp_response["raw_output"].get("Status"))
+
+        return int(tmp_response["raw_output"].get("Status"))
+    except Exception as e:
+        print(f"[ERROR] file:extensionSettings Fx:extension_state {e}")
+        return 5
+        #return {"status": "error","Status":"5", "output": f"Execution Error Exception Raised:\n{str(e)}"}
+
